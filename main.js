@@ -803,7 +803,7 @@ async function main() {
         carousel = false;
     } catch (err) {}
     const url = new URL(
-        params.get("url") || "scene_v8.splat",
+        params.get("url") || "scene_v8.splat?v=3",
         location.href,
     );
     const req = await fetch(url, {

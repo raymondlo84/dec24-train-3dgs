@@ -791,7 +791,12 @@ async function main() {
     let flyPlaying = false;
     let flyT = 0;
     let flyLast = 0;
-    const FLY_SPEED = 9; // trajectory views per second (~44 s for 396 views)
+    const FLY_SPEED = 9; // trajectory views per second (198 kept views -> ~22 s per loop)
+    // The recorded walk ends 1.174u from its start = 14.1x the 0.083u median
+    // step (validate_traj, trajectory_v8_4k.json). The fly timeline is circular
+    // (Nc segments); the closing segment plays this many x slower so the loop
+    // point glides back at walking speed instead of popping.
+    const FLY_CLOSE_SLOW = 14;
     const params = new URLSearchParams(location.search);
     try {
         viewMatrix = JSON.parse(decodeURIComponent(location.hash.slice(1)));
@@ -830,8 +835,13 @@ async function main() {
     };
     showDownload(0);
 
-    const downsample =
-        splatData.length / rowLength > 500000 ? 1 : 1 / devicePixelRatio;
+    // Render at NATIVE device resolution for full sharpness. The 4K model's
+    // detail is only resolved at 1:1 device pixels; the old ">500k splats -> 1x"
+    // performance cut made large scenes soft on high-DPI screens. Safe because
+    // the shader divides splat extent by the viewport (NDC), so a splat covers
+    // the same fraction of the canvas at any downsample — this changes only
+    // sharpness (canvas pixels per splat), never size, FOV, or distortion.
+    const downsample = 1 / devicePixelRatio;
     console.log(splatData.length / rowLength, downsample);
 
     const worker = new Worker(
@@ -1447,11 +1457,16 @@ async function main() {
             flyLast = nowMs;
             const Nc = cameras.length;
             if (Nc > 1) {
-                flyT += dt * FLY_SPEED;
-                if (flyT >= Nc - 1) flyT -= (Nc - 1); // loop back to the start
-                const i = Math.floor(flyT);
-                const j = Math.min(i + 1, Nc - 1);
-                viewMatrix = getViewMatrix(lerpCamera(cameras[i], cameras[j], flyT - i));
+                // Circular timeline: Nc segments; the last closes the loop
+                // (cameras[Nc-1] -> cameras[0]: a 1.174u, 19.4-degree glide).
+                // Played FLY_CLOSE_SLOWx slower so the loop point moves at
+                // walking speed instead of popping 14x the median step.
+                const i0 = Math.floor(flyT) % Nc;
+                flyT += dt * FLY_SPEED * (i0 === Nc - 1 ? 1 / FLY_CLOSE_SLOW : 1);
+                if (flyT >= Nc) flyT -= Nc;
+                const i = Math.floor(flyT) % Nc;
+                const j = (i + 1) % Nc;
+                viewMatrix = getViewMatrix(lerpCamera(cameras[i], cameras[j], flyT - Math.floor(flyT)));
                 if (camid) camid.innerText = "fly " + i;
             }
         }

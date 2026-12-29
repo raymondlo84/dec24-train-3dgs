@@ -40,9 +40,12 @@ glides back at walking speed instead of popping.
   matches what the viewer displays and reclaims VRAM — enough to train 4K/396 views/2 M splats
   alongside a co-tenant inference server. No visible quality loss on this diffuse scene.
 - **Moving people smear** — characteristic 3DGS behavior with dynamic subjects in handheld video.
-- **Asset:** `scene_v8.splat` (64 MB, 2 M splats @ 4K — default, self-contained,
-  progressive-loading; first load takes a few seconds). Full-precision `.ply` kept for
-  SuperSplat/editing — ask for it.
+- **Asset:** `scene_v8.splat` (64 MB, ~2 M splats @ 4K — default, self-contained,
+  progressive-loading; first load takes a few seconds). **Far-noise cleaned (v2):** 705
+  detached ghost splats (>8.5 u from the camera path — incl. some 245 u-scale smears at
+  8–17 u) removed with `far_filter.py`; before/after GPU render verified the main geometry
+  100 % intact. Remaining large splats are legitimate low-opacity light bloom (kept).
+  Full-precision `.ply` kept for SuperSplat/editing — ask for it.
 
 ## Verification (2026-12-29, GPU: NVIDIA RTX PRO 6000 Blackwell, ANGLE/Vulkan 1.4)
 
